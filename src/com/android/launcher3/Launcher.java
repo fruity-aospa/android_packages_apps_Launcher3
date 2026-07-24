@@ -198,6 +198,7 @@ import com.android.launcher3.popup.PopupContainer;
 import com.android.launcher3.popup.PopupController;
 import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.popup.WorkspaceLongPressOptions;
+import com.android.launcher3.quickspace.QuickSpaceView;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.statemanager.StatefulActivity;
@@ -933,9 +934,19 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
     }
 
+    @Nullable
+    private QuickSpaceView getQuickSpace() {
+        View view = findViewById(R.id.reserved_container_workspace);
+        return view instanceof QuickSpaceView ? (QuickSpaceView) view : null;
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        QuickSpaceView quickSpace = getQuickSpace();
+        if (quickSpace != null) {
+            quickSpace.onPause();
+        }
         hideKeyboard();
         logStopAndResume(false /* isResume */);
         mAppWidgetHolder.setActivityStarted(false);
@@ -1126,6 +1137,10 @@ public class Launcher extends StatefulActivity<LauncherState>
     protected void onResume() {
         TraceHelper.INSTANCE.beginSection(ON_RESUME_EVT);
         super.onResume();
+        QuickSpaceView quickSpace = getQuickSpace();
+        if (quickSpace != null) {
+            quickSpace.onResume();
+        }
         mLauncherUiState.setIsResumedActivity(true);
         LauncherAppState.checkIfRestartNeeded(this);
         DragView.removeAllViews(this);
@@ -1138,6 +1153,10 @@ public class Launcher extends StatefulActivity<LauncherState>
         ItemInstallQueue.INSTANCE.get(this).pauseModelPush(FLAG_ACTIVITY_PAUSED);
 
         super.onPause();
+        QuickSpaceView quickSpace = getQuickSpace();
+        if (quickSpace != null) {
+            quickSpace.onPause();
+        }
         mLauncherUiState.setIsResumedActivity(false);
         mDragController.cancelDrag();
         mLastTouchUpTime = -1;
@@ -1594,6 +1613,12 @@ public class Launcher extends StatefulActivity<LauncherState>
     public void onDestroy() {
         super.onDestroy();
         ACTIVITY_TRACKER.onContextDestroyed(this);
+
+        QuickSpaceView quickSpace = getQuickSpace();
+        if (quickSpace != null) {
+            quickSpace.prepareForDestroy();
+            quickSpace.onDestroy();
+        }
 
         if (mNaturalScrollingChangedSafeCloseable != null) {
             mNaturalScrollingChangedSafeCloseable.close();

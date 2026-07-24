@@ -21,6 +21,7 @@ import android.graphics.Point
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.Workspace
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.LauncherSettings.Favorites.TABLE_NAME
@@ -503,7 +504,12 @@ constructor(
         val itemsToPlace = WorkspaceItemsToPlace(sortedItemsToPlace, mutableListOf())
         val occupied = GridOccupancy(trgX, trgY)
         val trg = Point(trgX, trgY)
-        val next = Point(0, 0)
+        val next: Point =
+            if (screenId == 0 && LauncherPrefs.SHOW_QUICKSPACE.get(context)) {
+                Point(0, Workspace.getQuickSpaceSpanY(context, trgY) /* QuickSpace */)
+            } else {
+                Point(0, 0)
+            }
         if (existedEntries != null) {
             for (entry in existedEntries) {
                 occupied.markCells(entry, true)
