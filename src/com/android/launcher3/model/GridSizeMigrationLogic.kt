@@ -39,9 +39,11 @@ import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction
 import com.android.launcher3.provider.LauncherDbUtils.copyTable
 import com.android.launcher3.provider.LauncherDbUtils.dropTable
 import com.android.launcher3.provider.LauncherDbUtils.shiftWorkspaceByXCells
+import com.android.launcher3.qsb.SmartspaceCustomWidget
 import com.android.launcher3.util.CellAndSpan
 import com.android.launcher3.util.GridOccupancy
 import com.android.launcher3.util.IntArray
+import com.android.launcher3.widget.LauncherAppWidgetProviderInfo.CUSTOM_WIDGET_PACKAGE
 import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Named
@@ -518,6 +520,10 @@ constructor(
         val iterator = itemsToPlace.mRemainingItemsToPlace.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
+            // At a Glance always fills the row, so fit it to the new grid instead of dropping it.
+            if (entry.mProvider == SMARTSPACE_PROVIDER) {
+                entry.minSpanX = trgX
+            }
             if (entry.minSpanX > trgX || entry.minSpanY > trgY) {
                 iterator.remove()
                 continue
@@ -570,6 +576,7 @@ constructor(
 
     companion object {
         private const val TAG = "GridSizeMigrationLogic"
+        private val SMARTSPACE_PROVIDER = "$CUSTOM_WIDGET_PACKAGE/${SmartspaceCustomWidget.id}"
         private const val DEBUG = true
     }
 }
