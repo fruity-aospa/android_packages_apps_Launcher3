@@ -47,7 +47,7 @@ public class CustomLauncher extends QuickstepLauncher {
     @Override
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        SystemUiProxy.INSTANCE.get(this).setLauncherUnlockAnimationController(this.getClass().getSimpleName(), mUnlockAnimationController);
+        SystemUiProxy.INSTANCE.get(this).setLauncherUnlockAnimationController(getClass().getName(), mUnlockAnimationController);
         // ModelCallbacks dispatches each fixed container to whoever registered for its id.
         modelCallbacks.getExtraContainerCallbacks().put(
                 CustomLauncherModelDelegate.CONTAINER_SMARTSPACE, this::onSmartspaceTargetsBound);
