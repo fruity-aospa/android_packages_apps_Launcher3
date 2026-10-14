@@ -1190,8 +1190,9 @@ public abstract class RecentsView<
     public void onViewAdded(View child) {
         traceBegin(Trace.TRACE_TAG_APP, "RecentsView.onViewAdded");
         super.onViewAdded(child);
-        if (child instanceof TaskView) {
+        if (child instanceof TaskView taskView) {
             mTaskViewCount++;
+            taskView.updateFullscreenParams();
         }
         if (mAddDesktopButton != null && child instanceof AddDesktopButton) {
             mAddDesktopButton.setContentAlpha(mContentAlpha);
