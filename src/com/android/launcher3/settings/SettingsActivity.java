@@ -16,6 +16,9 @@
 
 package com.android.launcher3.settings;
 
+import androidx.annotation.NonNull;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import static android.os.Process.myUserHandle;
 import static android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED;
 
@@ -78,6 +81,10 @@ import com.android.settingslib.widget.SettingsThemeHelper;
 public class SettingsActivity extends CollapsingToolbarBaseActivity
         implements OnPreferenceStartFragmentCallback, OnPreferenceStartScreenCallback,
         OnSharedPreferenceChangeListener {
+
+    private static final String QUICKSPACE_PREF_PREFIX = "pref_quickspace";
+    private static final int REQUEST_READ_CALENDAR = 1001;
+
 
     @VisibleForTesting
     static final String DEVELOPER_OPTIONS_KEY = "pref_developer_options";
@@ -146,6 +153,28 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
         } else if (Utilities.KEY_ALLAPPS_SUGGESTIONS.equals(key)
                 || Utilities.KEY_HOTSEAT_SUGGESTIONS.equals(key)) {
             LauncherAppState.getInstance(this).getModel().forceReload("app_suggestions_changed");
+        } else if (key != null && key.startsWith(QUICKSPACE_PREF_PREFIX)) {
+            if (LauncherPrefs.SHOW_QUICKSPACE_CALENDAR.getSharedPrefKey().equals(key)
+                    && sharedPreferences.getBoolean(key, false)
+                    && checkSelfPermission(Manifest.permission.READ_CALENDAR)
+                            != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {Manifest.permission.READ_CALENDAR},
+                        REQUEST_READ_CALENDAR);
+            }
+            // QuickSpace is laid out when the first page binds, rebuild it on return home
+            LauncherAppState.setNeedsRestart();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_READ_CALENDAR) return;
+        if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            LauncherPrefs.getPrefs(this).edit()
+                    .putBoolean(LauncherPrefs.SHOW_QUICKSPACE_CALENDAR.getSharedPrefKey(), false)
+                    .apply();
         }
     }
 

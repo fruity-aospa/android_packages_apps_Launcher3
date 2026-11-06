@@ -16,6 +16,7 @@
 
 package com.android.launcher3.model.data
 
+import com.android.launcher3.BuildConfig
 import android.util.SparseArray
 import androidx.core.util.putAll
 import androidx.core.util.valueIterator
@@ -37,7 +38,7 @@ sealed class WorkspaceData : Iterable<ItemInfo> {
     fun collectWorkspaceScreens(): IntArray {
         val screenSet = IntSet()
         forEach { if (it.container == CONTAINER_DESKTOP) screenSet.add(it.screenId) }
-        if (screenSet.isEmpty) {
+        if (BuildConfig.USE_QUICKSPACE_VIEW || screenSet.isEmpty) {
             screenSet.add(Workspace.FIRST_SCREEN_ID)
         }
         return screenSet.array
