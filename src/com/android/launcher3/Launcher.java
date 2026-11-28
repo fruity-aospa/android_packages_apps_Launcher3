@@ -155,6 +155,8 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.os.BuildCompat;
 import androidx.window.embedding.RuleController;
 
+import com.android.app.animation.Animations;
+
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
@@ -1073,6 +1075,12 @@ public class Launcher extends StatefulActivity<LauncherState>
         } else if (!mPrevLauncherState.equals(ALL_APPS) && state.equals(ALL_APPS)
                 && DRAWER_OPEN_KEYBOARD.get(this)) {
             mIsKeyboardShown = getAppsView().getSearchUiManager().focusSearchField();
+        }
+        if (mPrevLauncherState == NORMAL && state != NORMAL) {
+            // Cancel any ongoing animations over workspace elements and hotseat in order to
+            // not conflict with workspace scaling animation.
+            Animations.Companion.cancelOngoingAnimation(getWorkspace());
+            Animations.Companion.cancelOngoingAnimation(getHotseat());
         }
 
         updateDisallowBack();

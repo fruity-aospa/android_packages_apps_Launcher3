@@ -83,6 +83,10 @@
     <string name="pref_hotseat_suggestions_summary">Bottom row of apps on the home screen</string>
     <string name="pref_allapps_suggestions_summary">Suggestions in all apps list</string>
 
+    <!-- At a Glance -->
+    <string name="pref_smartspace_title">At a Glance</string>
+    <string name="pref_smartspace_summary">Show weather, upcoming events, and Now Playing at the top of your home screen</string>
+
     <!-- Widget categories -->
 
 </resources>

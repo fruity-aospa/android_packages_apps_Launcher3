@@ -155,7 +155,8 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
         } else if (Utilities.KEY_ALLAPPS_SUGGESTIONS.equals(key)
                 || Utilities.KEY_HOTSEAT_SUGGESTIONS.equals(key)) {
             LauncherAppState.getInstance(this).getModel().forceReload("app_suggestions_changed");
-        } else if (key != null && key.startsWith(QUICKSPACE_PREF_PREFIX)) {
+        } else if (Utilities.KEY_SMARTSPACE.equals(key)
+                || (key != null && key.startsWith(QUICKSPACE_PREF_PREFIX))) {
             if (LauncherPrefs.SHOW_QUICKSPACE_CALENDAR.getSharedPrefKey().equals(key)
                     && sharedPreferences.getBoolean(key, false)
                     && checkSelfPermission(Manifest.permission.READ_CALENDAR)
@@ -163,7 +164,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 requestPermissions(new String[] {Manifest.permission.READ_CALENDAR},
                         REQUEST_READ_CALENDAR);
             }
-            // QuickSpace is laid out when the first page binds, rebuild it on return home
+            // At a Glance is laid out when the first page binds, rebuild it on return home
             LauncherAppState.setNeedsRestart();
         }
     }

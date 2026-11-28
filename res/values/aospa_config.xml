@@ -19,4 +19,6 @@
     <!-- Sort sections of apps list, in case AlphabeticIndex (of current locale)
          returns duplicate labels for some reasons. -->
     <bool name="config_appsListSortSections">false</bool>
+
+    <item name="overview_scroll_scale" format="float" type="dimen">0.9</item>
 </resources>
