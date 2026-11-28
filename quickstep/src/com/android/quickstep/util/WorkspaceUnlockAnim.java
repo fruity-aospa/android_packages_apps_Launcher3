@@ -78,6 +78,9 @@ public class WorkspaceUnlockAnim {
         Workspace<?> workspace = mLauncher.getWorkspace();
         CellLayout currentPage = workspace.getScreenWithId(
                 workspace.getScreenIdForPageIndex(workspace.getCurrentPage()));
+        if (currentPage == null) {
+            return cells;
+        }
         ShortcutAndWidgetContainer container = currentPage.getShortcutsAndWidgets();
         for (int i = 0; i < container.getChildCount(); i++) {
             View cell = container.getChildAt(i);

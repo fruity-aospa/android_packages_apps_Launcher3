@@ -61,30 +61,48 @@ public final class LauncherUnlockAnimationController extends ILauncherUnlockAnim
     @Override
     public void prepareForUnlock(boolean animateSmartspace, Rect lockscreenSmartspaceBounds,
             int selectedPage) {
-        mShouldAnimateSmartspace = animateSmartspace;
-        mLockscreenSmartspaceBounds.set(lockscreenSmartspaceBounds);
+        MAIN_EXECUTOR.execute(() -> {
+            mShouldAnimateSmartspace = animateSmartspace;
+            mLockscreenSmartspaceBounds.set(lockscreenSmartspaceBounds);
 
-        mWorkspaceUnlockAnim.prepareForUnlock();
+            mWorkspaceUnlockAnim.prepareForUnlock();
 
-        if (mSmartspaceView == null) {
-            return;
-        }
-        mSmartspaceView.getBoundsOnScreen(mLauncherSmartspaceBounds);
-        mLauncherSmartspaceBounds.offset(0, mSmartspaceView.getCurrentCardTopPadding());
-        setSmartspaceProgressToLauncherPosition(animateSmartspace ? 0f : 1f);
-        setSmartspaceSelectedPage(selectedPage);
+            if (mSmartspaceView == null) {
+                return;
+            }
+            mSmartspaceView.getBoundsOnScreen(mLauncherSmartspaceBounds);
+            mLauncherSmartspaceBounds.offset(0, mSmartspaceView.getCurrentCardTopPadding());
+            setSmartspaceProgressToLauncherPosition(animateSmartspace ? 0f : 1f);
+            setSmartspaceSelectedPage(selectedPage);
 
-        Workspace<?> workspace = mLauncher.getWorkspace();
-        CellLayout currentPage = workspace.getScreenWithId(
-                workspace.getScreenIdForPageIndex(workspace.getCurrentPage()));
-        currentPage.getShortcutsAndWidgets().setClipChildren(!animateSmartspace);
+            Workspace<?> workspace = mLauncher.getWorkspace();
+            CellLayout currentPage = workspace.getScreenWithId(
+                    workspace.getScreenIdForPageIndex(workspace.getCurrentPage()));
+            if (currentPage != null) {
+                currentPage.getShortcutsAndWidgets().setClipChildren(!animateSmartspace);
+            }
+        });
     }
 
     @Override
     public void setUnlockAmount(float amount, boolean forceIfAnimating) {
-        if (mUnlockAnimatorSet == null || !mUnlockAnimatorSet.isStarted() || forceIfAnimating) {
-            mWorkspaceUnlockAnim.setUnlockAmount(amount, false);
-            setSmartspaceProgressToLauncherPosition(amount);
+        MAIN_EXECUTOR.execute(() -> {
+            if (mUnlockAnimatorSet == null || !mUnlockAnimatorSet.isStarted() || forceIfAnimating) {
+                mWorkspaceUnlockAnim.setUnlockAmount(amount, false);
+                setSmartspaceProgressToLauncherPosition(amount);
+                if (amount >= 1f) {
+                    restoreWorkspaceClipChildren();
+                }
+            }
+        });
+    }
+
+    private void restoreWorkspaceClipChildren() {
+        Workspace<?> workspace = mLauncher.getWorkspace();
+        CellLayout currentPage = workspace.getScreenWithId(
+                workspace.getScreenIdForPageIndex(workspace.getCurrentPage()));
+        if (currentPage != null) {
+            currentPage.getShortcutsAndWidgets().setClipChildren(true);
         }
     }
 
@@ -106,6 +124,17 @@ public final class LauncherUnlockAnimationController extends ILauncherUnlockAnim
                 builder.with(mSmartspaceAnimator);
             }
 
+            mUnlockAnimatorSet.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    restoreWorkspaceClipChildren();
+                }
+
+                @Override
+                public void onAnimationCancel(android.animation.Animator animation) {
+                    restoreWorkspaceClipChildren();
+                }
+            });
             mUnlockAnimatorSet.start();
         });
     }
@@ -126,9 +155,12 @@ public final class LauncherUnlockAnimationController extends ILauncherUnlockAnim
 
     @Override
     public void dispatchSmartspaceStateToSysui() {
-        if (mSmartspaceView != null) {
-            SystemUiProxy.INSTANCE.get(mLauncher).notifySysuiSmartspaceStateUpdated(mSmartspaceState);
-        }
+        MAIN_EXECUTOR.execute(() -> {
+            if (mSmartspaceView != null) {
+                SystemUiProxy.INSTANCE.get(mLauncher)
+                        .notifySysuiSmartspaceStateUpdated(mSmartspaceState);
+            }
+        });
     }
 
     public final void updateSmartspaceState() {
