@@ -985,6 +985,6 @@ public final class Utilities {
 
     public static boolean showSmartspace(Context context) {
         SharedPreferences prefs = LauncherPrefs.getPrefs(context.getApplicationContext());
-        return prefs.getBoolean(KEY_SMARTSPACE, true);
+        return prefs.getBoolean(KEY_SMARTSPACE, false);
     }
 }

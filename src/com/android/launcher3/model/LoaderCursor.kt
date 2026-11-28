@@ -469,12 +469,7 @@ constructor(
         }
 
         if (!occupied.containsKey(item.screenId)) {
-            val screen = GridOccupancy(countX + 1, countY + 1)
-            if (item.screenId == Workspace.FIRST_SCREEN_ID
-                    && LauncherPrefs.SHOW_QUICKSPACE.get(context)) {
-                screen.markCells(0, 0, countX, Workspace.getQuickSpaceSpanY(context, countY), true)
-            }
-            occupied.put(item.screenId, screen)
+            occupied.put(item.screenId, GridOccupancy(countX + 1, countY + 1))
         }
         val occupancy = occupied[item.screenId]
 

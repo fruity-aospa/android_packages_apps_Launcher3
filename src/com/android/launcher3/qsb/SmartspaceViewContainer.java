@@ -2,11 +2,13 @@ package com.android.launcher3.qsb;
 
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout.LayoutParams;
+import android.widget.RemoteViews;
 
 import com.android.launcher3.CustomLauncher;
 import com.android.launcher3.CustomLauncherModelDelegate;
@@ -122,6 +124,16 @@ public class SmartspaceViewContainer extends LauncherAppWidgetHostView
         // the outline provider is cleared so indicators at the bottom left are never clipped.
         setOutlineProvider(null);
         super.setClipToOutline(false);
+    }
+
+    @Override
+    public void updateAppWidget(RemoteViews remoteViews) {
+        // In-process custom view; ignore AppWidgetHostView error/empty resets.
+    }
+
+    @Override
+    public void setUpdatesDeferred(boolean deferred) {
+        // Do not defer or replay child-change updates for in-process Smartspace.
     }
 
     @Override

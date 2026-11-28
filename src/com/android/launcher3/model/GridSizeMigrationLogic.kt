@@ -504,12 +504,7 @@ constructor(
         val itemsToPlace = WorkspaceItemsToPlace(sortedItemsToPlace, mutableListOf())
         val occupied = GridOccupancy(trgX, trgY)
         val trg = Point(trgX, trgY)
-        val next: Point =
-            if (screenId == 0 && LauncherPrefs.SHOW_QUICKSPACE.get(context)) {
-                Point(0, Workspace.getQuickSpaceSpanY(context, trgY) /* QuickSpace */)
-            } else {
-                Point(0, 0)
-            }
+        val next = Point(0, 0)
         if (existedEntries != null) {
             for (entry in existedEntries) {
                 occupied.markCells(entry, true)

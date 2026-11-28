@@ -728,27 +728,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      */
     public void bindAndInitFirstWorkspaceScreen() {
         // Add the first page
-        CellLayout firstPage = insertNewWorkspaceScreen(Workspace.FIRST_SCREEN_ID, getChildCount());
-        if (!LauncherPrefs.SHOW_QUICKSPACE.get(getContext())) {
-            mFirstPagePinnedItem = null;
-            return;
-        }
-
-        if (mFirstPagePinnedItem == null) {
-            // As workspace does not touch the edges, we do not need a full
-            // width first page pinned item.
-            mFirstPagePinnedItem = LayoutInflater.from(getContext())
-                    .inflate(R.layout.reserved_container_workspace, firstPage, false);
-        } else if (mFirstPagePinnedItem.getParent() instanceof ViewGroup oldParent) {
-            // Still attached to the container of a page that was just removed
-            oldParent.removeView(mFirstPagePinnedItem);
-        }
-
-        if (!firstPage.addViewToCellLayout(mFirstPagePinnedItem, 0,
-                R.id.reserved_container_workspace, getQuickSpaceLayoutParams(firstPage), true)) {
-            Log.e(TAG, "Failed to add to item at (0, 0) to CellLayout");
-            mFirstPagePinnedItem = null;
-        }
+        insertNewWorkspaceScreen(Workspace.FIRST_SCREEN_ID, getChildCount());
+        mFirstPagePinnedItem = null;
     }
 
     /** Returns the cell span the QuickSpace occupies on the first page. */

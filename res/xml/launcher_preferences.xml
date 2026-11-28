@@ -50,7 +50,7 @@
         android:key="pref_smartspace"
         android:title="@string/pref_smartspace_title"
         android:summary="@string/pref_smartspace_summary"
-        android:defaultValue="true"
+        android:defaultValue="false"
         android:persistent="true" />
 
     <androidx.preference.PreferenceCategory

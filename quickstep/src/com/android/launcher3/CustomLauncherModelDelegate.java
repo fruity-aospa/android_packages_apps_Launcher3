@@ -90,6 +90,7 @@ public class CustomLauncherModelDelegate extends QuickstepModelDelegate
             }
             BgDataModel.FixedContainerItems container =
                     new BgDataModel.FixedContainerItems(CONTAINER_SMARTSPACE, items);
+            dataModel.extraItems.put(CONTAINER_SMARTSPACE, container);
             taskController.bindExtraContainerItems(container);
         });
     }
@@ -97,7 +98,11 @@ public class CustomLauncherModelDelegate extends QuickstepModelDelegate
     public void notifySmartspaceEvent(SmartspaceTargetEvent event) {
         mModel.enqueueModelUpdateTask((taskController, dataModel, apps) -> {
             if (mSmartspaceSession != null) {
-                mSmartspaceSession.notifySmartspaceEvent(event);
+                try {
+                    mSmartspaceSession.notifySmartspaceEvent(event);
+                } catch (IllegalStateException | SecurityException e) {
+                    Log.w(TAG, "Unable to notify smartspace event", e);
+                }
             }
         });
     }
@@ -106,7 +111,11 @@ public class CustomLauncherModelDelegate extends QuickstepModelDelegate
     public void validateData() {
         super.validateData();
         if (mSmartspaceSession != null) {
-            mSmartspaceSession.requestSmartspaceUpdate();
+            try {
+                mSmartspaceSession.requestSmartspaceUpdate();
+            } catch (IllegalStateException | SecurityException e) {
+                Log.w(TAG, "Unable to request smartspace update", e);
+            }
         }
     }
 
@@ -121,9 +130,15 @@ public class CustomLauncherModelDelegate extends QuickstepModelDelegate
 
         SmartspaceManager smartspaceManager = (SmartspaceManager) mContext.getSystemService(SmartspaceManager.class);
         if (smartspaceManager != null) {
-            mSmartspaceSession = smartspaceManager.createSmartspaceSession(new SmartspaceConfig.Builder(mContext, "home").build());
-            mSmartspaceSession.addOnTargetsAvailableListener(Executors.MODEL_EXECUTOR, this);
-            mSmartspaceSession.requestSmartspaceUpdate();
+            try {
+                mSmartspaceSession = smartspaceManager.createSmartspaceSession(
+                        new SmartspaceConfig.Builder(mContext, "home").build());
+                mSmartspaceSession.addOnTargetsAvailableListener(Executors.MODEL_EXECUTOR, this);
+                mSmartspaceSession.requestSmartspaceUpdate();
+            } catch (SecurityException e) {
+                Log.w(TAG, "Unable to start smartspace session", e);
+                destroySmartspaceSession();
+            }
         } else {
             Log.e(TAG, "SmartspaceManager is null, cannot create SmartspaceSession");
         }
