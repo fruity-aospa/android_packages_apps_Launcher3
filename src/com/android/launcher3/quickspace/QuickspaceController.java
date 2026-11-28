@@ -31,6 +31,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.util.MSMHProxy;
 import com.android.launcher3.util.MediaSessionManagerHelper;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -107,33 +108,9 @@ public class QuickspaceController
       };
 
   private volatile boolean mOmniJawsEnabled;
+  private final AtomicInteger mWeatherUpdateGeneration = new AtomicInteger();
 
-  private Runnable mWeatherRunnable =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (mDestroyed) {
-            return;
-          }
-          try {
-            if (mWeatherClient != null) {
-              // Binder calls, keep them off the main thread and cache the result
-              mOmniJawsEnabled = mWeatherClient.isOmniJawsEnabled(mContext);
-              mWeatherClient.queryWeather(mContext);
-              mWeatherInfo = mWeatherClient.getWeatherInfo();
-              if (mWeatherInfo != null) {
-                mConditionImage =
-                    mWeatherClient.getWeatherConditionImage(mContext, mWeatherInfo.conditionCode);
-              }
-              mCachedWeatherTemp = null;
-              mWeatherCacheTime = 0;
-              MAIN_EXECUTOR.execute(() -> notifyListeners());
-            }
-          } catch (Exception e) {
-            // Do nothing
-          }
-        }
-      };
+  private final Runnable mWeatherRunnable;
 
   public interface OnDataListener {
     void onDataUpdated();
@@ -145,6 +122,32 @@ public class QuickspaceController
     mEventsController = new QuickEventsController(context);
     mBatteryController = new QuickBatteryController(context, this);
     mCalendarController = new QuickCalendarController(context, this::notifyListeners);
+
+    mWeatherRunnable =
+        () -> {
+          int generation = mWeatherUpdateGeneration.get();
+          OmniJawsClient client = mWeatherClient;
+          if (mDestroyed || client == null) return;
+          try {
+            // Query the provider on the model thread, then publish one result on the UI thread.
+            boolean enabled = client.isOmniJawsEnabled(mContext);
+            client.queryWeather(mContext);
+            OmniJawsClient.WeatherInfo info = client.getWeatherInfo();
+            Drawable image = info == null ? null
+                : client.getWeatherConditionImage(mContext, info.conditionCode);
+            MAIN_EXECUTOR.execute(() -> {
+              if (mDestroyed || generation != mWeatherUpdateGeneration.get()) return;
+              mOmniJawsEnabled = enabled;
+              mWeatherInfo = info;
+              mConditionImage = image;
+              mCachedWeatherTemp = null;
+              mWeatherCacheTime = 0;
+              notifyListeners();
+            });
+          } catch (Exception e) {
+            Log.w(TAG, "Failed to query weather", e);
+          }
+        };
 
     mPsaRunnable =
         new Runnable() {
@@ -338,6 +341,8 @@ public class QuickspaceController
   }
 
   private void cleanup() {
+    mWeatherUpdateGeneration.incrementAndGet();
+    MODEL_EXECUTOR.getHandler().removeCallbacks(mWeatherRunnable);
     if (mWeatherClient != null && mWeatherInitialized) {
       mWeatherClient.removeObserver(mContext, this);
     }
@@ -498,8 +503,9 @@ public class QuickspaceController
   }
 
   public void onPause() {
+    mWeatherUpdateGeneration.incrementAndGet();
     mHandler.removeCallbacks(mOnDataUpdatedRunnable);
-    mHandler.removeCallbacks(mWeatherRunnable);
+    MODEL_EXECUTOR.getHandler().removeCallbacks(mWeatherRunnable);
     mHandler.removeCallbacks(mMediaUpdateRunnable);
     stopPsaScheduling();
     if (mCalendarController != null) mCalendarController.onPause();
@@ -513,6 +519,7 @@ public class QuickspaceController
     if (mCalendarController != null) mCalendarController.onResume();
     mIsResuming = false;
     if (!mListeners.isEmpty()) startPsaScheduling();
+    if (mWeatherInitialized) queryAndUpdateWeather();
     notifyListeners();
   }
 
@@ -576,7 +583,11 @@ public class QuickspaceController
     }
 
     if (errorReason == OmniJawsClient.EXTRA_ERROR_DISABLED) {
+      mWeatherUpdateGeneration.incrementAndGet();
+      MODEL_EXECUTOR.getHandler().removeCallbacks(mWeatherRunnable);
+      mOmniJawsEnabled = false;
       mWeatherInfo = null;
+      mConditionImage = null;
       mCachedWeatherTemp = null;
       mWeatherCacheTime = 0;
       notifyListeners();
@@ -593,6 +604,8 @@ public class QuickspaceController
 
   private void queryAndUpdateWeather() {
     if (mWeatherClient != null && !mDestroyed) {
+      mWeatherUpdateGeneration.incrementAndGet();
+      MODEL_EXECUTOR.getHandler().removeCallbacks(mWeatherRunnable);
       MODEL_EXECUTOR.execute(mWeatherRunnable);
     }
   }

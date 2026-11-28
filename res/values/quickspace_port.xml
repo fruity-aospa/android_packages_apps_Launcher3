@@ -4,6 +4,11 @@
     <dimen name="quickspace_alternate_title_size">18sp</dimen>
     <dimen name="quickspace_subtitle_size">16sp</dimen>
     <dimen name="quickspace_title_size">20sp</dimen>
+    <dimen name="quickspace_compact_title_size">16sp</dimen>
+    <dimen name="quickspace_compact_weather_max_width">160dp</dimen>
+    <dimen name="quickspace_action_min_size">48dp</dimen>
+    <dimen name="quickspace_context_gap">12dp</dimen>
+    <dimen name="quickspace_pixel_row_gap">4dp</dimen>
     <dimen name="quickspace_vertical_compact_height">140dp</dimen>
     <dimen name="quickspace_vertical_date_size">26sp</dimen>
     <dimen name="quickspace_vertical_divider_gap">5dp</dimen>
@@ -40,6 +45,8 @@
     <string name="quickspace_calendar_untitled">Untitled event</string>
     <string name="quickspace_date_format" translatable="false">EEE, MMM d</string>
     <string name="quickspace_date_format_minimalistic" translatable="false">EEEE, MMMM d</string>
+    <string name="quickspace_date_format_pixel" translatable="false">EEEE, MMM d</string>
+    <string name="quickspace_now_playing_format">%1$s · %2$s</string>
     <string name="quickspace_ext_one">Today is</string>
     <string name="quickspace_ext_two">It\'s</string>
     <string name="quickspace_grt_afternoon">Good afternoon.</string>
@@ -89,17 +96,29 @@
     <string name="show_quickspace_summary">Show at the top of your home screen</string>
     <string name="show_quickspace_title">At A Glance</string>
     <string-array name="quickspace_style_entries">
-        <item>Default</item>
+        <item>Pixel</item>
+        <item>Compact</item>
+        <item>Classic</item>
         <item>Extended</item>
         <item>Bold</item>
         <item>Bold paged</item>
         <item>Vertical</item>
+        <item>Card</item>
+        <item>Pill</item>
+        <item>Split</item>
     </string-array>
     <string-array name="quickspace_style_values" translatable="false">
+        <item>5</item>
+        <item>6</item>
         <item>0</item>
         <item>1</item>
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
     </string-array>
+    <string name="quickspace_weather_settings_title">Weather settings</string>
+    <string name="quickspace_weather_settings_summary">Enable weather, choose a provider and set up location or a custom city</string>
 </resources>

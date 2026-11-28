@@ -390,10 +390,14 @@ public class QuickEventsController {
         return format.format(System.currentTimeMillis());
     }
 
-    private String formatDateTime(Context context, int style) {
+    public synchronized String getDateTitle() {
+        Context context = mContext;
+        int style = Integer.parseInt(LauncherPrefs.QUICKSPACE_UI_STYLE.get(context));
         String styleText;
         if (style == 1) { // Extended
             styleText = context.getString(R.string.quickspace_date_format_minimalistic);
+        } else if (style == 5 || style == 7) { // Pixel and Card
+            styleText = context.getString(R.string.quickspace_date_format_pixel);
         } else {
             styleText = context.getString(R.string.quickspace_date_format);
         }
@@ -436,7 +440,7 @@ public class QuickEventsController {
 
         if (mEventNowPlaying) return;
 
-        mEventTitle = formatDateTime(mContext, Integer.parseInt(LauncherPrefs.QUICKSPACE_UI_STYLE.get(mContext)));
+        mEventTitle = getDateTitle();
 
         if (hourOfDay >= 5 && hourOfDay <= 9) {
             mGreetings = mResources.getString(R.string.quickspace_grt_morning);
@@ -680,7 +684,7 @@ public class QuickEventsController {
         return mNowPlayingArtist;
     }
 
-    public void onResume() {
+    public synchronized void onResume() {
         mDateFormat = null;
         mLastDateFormatSkeleton = null;
     }

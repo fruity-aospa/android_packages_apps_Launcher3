@@ -31,6 +31,7 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.SharedPreferences;
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.pm.ActivityInfo;
@@ -66,6 +67,7 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.quickspace.weather.OmniJawsClient;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
@@ -290,6 +292,19 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 }
             }
 
+            Preference weatherSettings = findPreference("pref_quickspace_weather_settings");
+            if (weatherSettings != null) {
+                weatherSettings.setOnPreferenceClickListener(preference -> {
+                    try {
+                        startActivity(OmniJawsClient.get().getSettingsIntent());
+                    } catch (ActivityNotFoundException e) {
+                        updateWeatherSettingsAvailability();
+                    }
+                    return true;
+                });
+                updateWeatherSettingsAvailability();
+            }
+
             // If the target preference is not in the current preference screen, find the parent
             // preference screen that contains the target preference and set it as the preference
             // screen.
@@ -414,9 +429,19 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
             return true;
         }
 
+        private void updateWeatherSettingsAvailability() {
+            Preference weatherSettings = findPreference("pref_quickspace_weather_settings");
+            if (weatherSettings != null) {
+                boolean available = OmniJawsClient.get().getSettingsIntent()
+                        .resolveActivity(getContext().getPackageManager()) != null;
+                weatherSettings.setVisible(available);
+            }
+        }
+
         @Override
         public void onResume() {
             super.onResume();
+            updateWeatherSettingsAvailability();
 
             if (isAdded() && !mPreferenceHighlighted) {
                 PreferenceHighlighter highlighter = createHighlighter();

@@ -183,7 +183,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
   private ColorStateList mCachedColorStateList;
   private boolean mCachedUseBlackText = false;
 
-  private final android.content.BroadcastReceiver mWallpaperChangeReceiver =
+  private final android.content.BroadcastReceiver mEnvironmentChangeReceiver =
       new android.content.BroadcastReceiver() {
         @Override
         public void onReceive(android.content.Context context, android.content.Intent intent) {
@@ -195,6 +195,14 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
                     updateColorForViews();
                   }
                 });
+          } else if (isDateStyle()) {
+            post(() -> {
+              if (!mDestroyed && mController != null && mController.getEventController() != null) {
+                mController.getEventController().onResume();
+                loadPixelStyle();
+                updateColorForViews();
+              }
+            });
           }
         }
       };
@@ -212,6 +220,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
   private int mCurrentStyle = -1;
   private int mExpandedMinimalItem = MINIMAL_ITEM_NONE;
+  private boolean mPixelMediaContext;
   private QuickSpaceStyleBinder mBinder;
 
   public QuickSpaceView(Context context, AttributeSet set) {
@@ -289,6 +298,13 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     switch (style) {
+      case 5:
+      case 6:
+      case 7:
+      case 8:
+      case 9:
+        loadPixelStyle();
+        break;
       case 4:
         if (mBinder != null) {
           mBinder.onDataUpdated(!mIsLayoutSuppressed);
@@ -354,6 +370,10 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
     String currentEventTitle = eventController.getTitle();
     int eventTitleHash = currentEventTitle != null ? currentEventTitle.hashCode() : 0;
+    if (isDateStyle()) {
+      // The date can change while the same media title remains active.
+      eventTitleHash = 31 * eventTitleHash + eventController.getDateTitle().hashCode();
+    }
 
     String currentWeatherState = mController.getWeatherStateKey();
     int weatherTempHash = currentWeatherState != null ? currentWeatherState.hashCode() : 0;
@@ -408,6 +428,84 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     return changed;
+  }
+
+  private boolean isDateStyle() {
+    return mCurrentStyle >= 5 && mCurrentStyle <= 9;
+  }
+
+  private void loadPixelStyle() {
+    if (mDestroyed || mPendingDestroy || mIsLayoutSuppressed
+        || !isDateStyle()
+        || mController == null || mController.getEventController() == null) {
+      return;
+    }
+
+    beginBatchEdit();
+    if (getBackground() == null) {
+      setBackgroundResource(mQuickspaceBackgroundRes);
+    }
+    QuickEventsController events = mController.getEventController();
+    updateTextViewIfNeeded(mEventTitle, events.getDateTitle(), false);
+    mEventTitle.setOnClickListener(getActionReceiver().getCalendarAction());
+
+    String contextText = null;
+    Drawable contextIcon = null;
+    View.OnClickListener contextAction = null;
+    mPixelMediaContext = false;
+    if (shouldShowCalendar()) {
+      QuickCalendarController.CalendarEvent event = mController.getCalendarController().getEvent();
+      contextText = getCalendarText(event);
+      contextIcon = getContext().getDrawable(R.drawable.ic_quickspace_calendar);
+      contextAction = v -> {
+        if (mDestroyed || mController == null || mController.getCalendarController() == null) return;
+        QuickCalendarController.CalendarEvent current = mController.getCalendarController().getEvent();
+        if (current != null) {
+          getActionReceiver().getCalendarEventAction(current.getId()).onClick(v);
+        } else {
+          getActionReceiver().getCalendarAction().onClick(v);
+        }
+      };
+    } else if (LauncherPrefs.SHOW_QUICKSPACE_NOWPLAYING.get(getContext())
+        && events.isNowPlaying() && !TextUtils.isEmpty(events.getNowPlayingTitle())) {
+      mPixelMediaContext = true;
+      String title = events.getNowPlayingTitle();
+      String artist = events.getNowPlayingArtist();
+      contextText = TextUtils.isEmpty(artist) ? title
+          : getContext().getString(R.string.quickspace_now_playing_format, title, artist);
+      contextIcon = events.getActionIcon();
+      contextAction = events.getAction();
+    } else if (LauncherPrefs.SHOW_QUICKSPACE_PSONALITY.get(getContext())) {
+      contextText = events.getPSAMessage();
+      contextIcon = events.getActionIcon();
+      contextAction = events.getPSAAction();
+    }
+
+    boolean hasContext = !TextUtils.isEmpty(contextText);
+    updateTextViewIfNeeded(mEventTitleSub, contextText, false);
+    mSubtitleLine.setVisibility(hasContext ? View.VISIBLE : View.GONE);
+    mSubtitleLine.setOnClickListener(contextAction);
+    mSubtitleLine.setClickable(contextAction != null);
+    mSubtitleLine.setFocusable(contextAction != null);
+    mSubtitleLine.setContentDescription(contextText);
+    mEventSubIcon.setImageDrawable(contextIcon);
+    mEventSubIcon.setImageTintList(mPixelMediaContext ? null : mColorStateList);
+    mEventSubIcon.setVisibility(hasContext && contextIcon != null ? View.VISIBLE : View.GONE);
+
+    bindWeather(mWeatherContentSub, mWeatherTempSub, mWeatherIconSub,
+        hasContext || mCurrentStyle == 9, null);
+    mWeatherTempSub.setEllipsize(TruncateAt.END);
+    if (mCurrentStyle >= 6 && mCurrentStyle <= 9) {
+      mWeatherTempSub.setMaxWidth(
+          getResources().getDimensionPixelSize(R.dimen.quickspace_compact_weather_max_width));
+    }
+    ViewGroup.MarginLayoutParams weatherParams =
+        (ViewGroup.MarginLayoutParams) mWeatherContentSub.getLayoutParams();
+    weatherParams.setMarginEnd(mCurrentStyle == 5 && hasContext
+        && mWeatherContentSub.getVisibility() != View.GONE
+        ? getResources().getDimensionPixelSize(R.dimen.quickspace_context_gap) : 0);
+    mWeatherContentSub.setLayoutParams(weatherParams);
+    endBatchEdit();
   }
 
   private final void loadDoubleLine(boolean useAlternativeQuickspaceUI) {
@@ -582,7 +680,8 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
       View container, TextView title, ImageView icon, boolean temperatureOnly, View divider) {
     if (container == null || title == null || icon == null) return;
 
-    boolean preserveWeather = isVoltageMinimalEnabled(mCurrentStyle) || mCurrentStyle == 3;
+    boolean preserveWeather = isVoltageMinimalEnabled(mCurrentStyle)
+        || mCurrentStyle == 3 || isDateStyle();
     if (!mWeatherAvailable || (!preserveWeather && mController.getEventController().isNowPlaying())) {
       hideWeatherViews(container, divider);
       return;
@@ -600,6 +699,9 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     updateTextViewIfNeeded(title, weatherTemp, false);
+    if (mCurrentStyle >= 7 && mCurrentStyle <= 9) {
+      container.setContentDescription(mController.getWeatherTemp());
+    }
 
     Drawable weatherIcon = mController.getWeatherIcon();
     if (icon.getDrawable() != weatherIcon) {
@@ -1120,6 +1222,19 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     int targetColor = mColorStateList.getDefaultColor();
+    if (mCurrentStyle >= 7 && mCurrentStyle <= 9) {
+      int surfaceColor = getContext().getColor(Color.luminance(targetColor) < 0.5f
+          ? android.R.color.system_neutral1_50 : android.R.color.system_neutral1_900);
+      ColorStateList surfaceTint = ColorStateList.valueOf(surfaceColor);
+      View surface = findViewById(R.id.quickspace_surface);
+      if (mQuickspaceContent != null && mQuickspaceContent.getBackground() != null) {
+        mQuickspaceContent.setBackgroundTintList(surfaceTint);
+      }
+      if (surface != null) surface.setBackgroundTintList(surfaceTint);
+      if (mWeatherContentSub != null && mWeatherContentSub.getBackground() != null) {
+        mWeatherContentSub.setBackgroundTintList(surfaceTint);
+      }
+    }
 
     if (mCurrentStyle == 4 && mBinder != null) {
       mBinder.applyColors(mColorStateList, mCachedUseBlackText);
@@ -1159,6 +1274,9 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
       updateShadows(mCalendarText);
     }
     if (mCalendarIcon != null) mCalendarIcon.setImageTintList(mColorStateList);
+    if (isDateStyle() && mEventSubIcon != null) {
+      mEventSubIcon.setImageTintList(mPixelMediaContext ? null : mColorStateList);
+    }
     if (mWeatherDivider != null) {
       mWeatherDivider.setBackgroundColor(
           Color.argb(
@@ -1575,6 +1693,17 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     mWeatherIconSub = (ImageView) findViewById(R.id.quick_event_weather_icon);
     mWeatherContentSub = (ViewGroup) findViewById(R.id.quick_event_weather_content);
     mWeatherTempSub = (TextView) findViewById(R.id.quick_event_weather_temp);
+    if (mCurrentStyle >= 7 && mCurrentStyle <= 9) {
+      int actionSize = getResources().getDimensionPixelSize(R.dimen.quickspace_action_min_size);
+      mEventTitle.setMinHeight(actionSize);
+      mSubtitleLine.setMinimumHeight(actionSize);
+      mWeatherContentSub.setMinimumHeight(
+          Math.max(actionSize, mWeatherContentSub.getMinimumHeight()));
+      mWeatherContentSub.setMinimumWidth(actionSize);
+      mWeatherContentSub.setFocusable(true);
+      mWeatherIconSub.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      mWeatherTempSub.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
     mWeatherDivider = findViewById(R.id.quickspace_weather_divider);
     mMinimalIconsRow = (ViewGroup) findViewById(R.id.quickspace_minimal_icons_row);
     mMinimalWeatherChip = findViewById(R.id.quickspace_minimal_weather_chip);
@@ -1696,6 +1825,21 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
         break;
       case 4:
         layoutId = R.layout.quickspace_voltage_vertical;
+        break;
+      case 5:
+        layoutId = R.layout.quickspace_pixel;
+        break;
+      case 6:
+        layoutId = R.layout.quickspace_compact;
+        break;
+      case 7:
+        layoutId = R.layout.quickspace_card;
+        break;
+      case 8:
+        layoutId = R.layout.quickspace_pill;
+        break;
+      case 9:
+        layoutId = R.layout.quickspace_split;
         break;
       default:
         layoutId = R.layout.quickspace_doubleline;
@@ -1879,7 +2023,11 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     try {
       android.content.IntentFilter filter =
           new android.content.IntentFilter(android.content.Intent.ACTION_WALLPAPER_CHANGED);
-      getContext().registerReceiver(mWallpaperChangeReceiver, filter);
+      filter.addAction(Intent.ACTION_DATE_CHANGED);
+      filter.addAction(Intent.ACTION_TIME_CHANGED);
+      filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+      filter.addAction(Intent.ACTION_LOCALE_CHANGED);
+      getContext().registerReceiver(mEnvironmentChangeReceiver, filter);
     } catch (Exception e) {
     }
 
@@ -1902,7 +2050,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
     }
 
     try {
-      getContext().unregisterReceiver(mWallpaperChangeReceiver);
+      getContext().unregisterReceiver(mEnvironmentChangeReceiver);
     } catch (Exception e) {
     }
 
@@ -2079,7 +2227,7 @@ public class QuickSpaceView extends FrameLayout implements OnDataListener {
 
     if (mAttached) {
       try {
-        getContext().unregisterReceiver(mWallpaperChangeReceiver);
+        getContext().unregisterReceiver(mEnvironmentChangeReceiver);
       } catch (Exception e) {
       }
     }

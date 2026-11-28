@@ -758,7 +758,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         int spanY = 1;
         if (style == 2 || style == 3) {
             spanY = minimalMode ? 2 : 3;
-        } else if (style == 4) {
+        } else if (style == 4 || (style >= 7 && style <= 9)) {
             spanY = 2;
         }
         return Math.max(1, Math.min(spanY, countY));

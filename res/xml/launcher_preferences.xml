@@ -64,7 +64,7 @@
             android:dependency="pref_quickspace"
             android:entries="@array/quickspace_style_entries"
             android:entryValues="@array/quickspace_style_values"
-            android:defaultValue="0"
+            android:defaultValue="5"
             android:persistent="true" />
 
         <SwitchPreferenceCompat
@@ -106,6 +106,13 @@
             android:dependency="pref_quickspace"
             android:defaultValue="true"
             android:persistent="true" />
+
+        <Preference
+            android:key="pref_quickspace_weather_settings"
+            android:title="@string/quickspace_weather_settings_title"
+            android:summary="@string/quickspace_weather_settings_summary"
+            android:dependency="pref_quickspace_weather"
+            android:persistent="false" />
 
         <SwitchPreferenceCompat
             android:key="pref_quickspace_weather_city"

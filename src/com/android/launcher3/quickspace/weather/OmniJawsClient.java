@@ -25,10 +25,13 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.Resources;
 import android.database.Cursor;
+import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -78,7 +81,7 @@ public class OmniJawsClient {
 
     private static final DecimalFormat sNoDigitsFormat = new DecimalFormat("0");
 
-    private static OmniJawsClient sInstance;
+    private static volatile OmniJawsClient sInstance;
 
     private WeatherInfo mCachedInfo;
     private Resources mRes;
@@ -86,11 +89,23 @@ public class OmniJawsClient {
     private String mIconPrefix;
     private String mSettingIconPackage;
     private boolean mMetric;
-    private int mLastWeatherError = -1;
+    private volatile int mLastWeatherError = -1;
 
     private final List<WeakReference<OmniJawsObserver>> mObservers = new ArrayList<>();
     private WeatherUpdateReceiver mReceiver;
     private boolean mWeatherReceiverRegistered = false;
+    private boolean mSettingsObserverRegistered = false;
+    private final ContentObserver mSettingsObserver = new ContentObserver(
+            new Handler(Looper.getMainLooper())) {
+        @Override
+        public void onChange(boolean selfChange) {
+            pruneDeadObservers();
+            for (WeakReference<OmniJawsObserver> ref : new ArrayList<>(mObservers)) {
+                OmniJawsObserver observer = ref.get();
+                if (observer != null) observer.updateSettings();
+            }
+        }
+    };
 
     public static OmniJawsClient get() {
         if (sInstance == null) {
@@ -106,14 +121,14 @@ public class OmniJawsClient {
     public interface OmniJawsObserver {
         void weatherUpdated();
         void weatherError(int errorReason);
-        default void updateSettings() {}
+        default void updateSettings() { weatherUpdated(); }
     }
 
     private class WeatherUpdateReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
             pruneDeadObservers();
-            for (WeakReference<OmniJawsObserver> ref : mObservers) {
+            for (WeakReference<OmniJawsObserver> ref : new ArrayList<>(mObservers)) {
                 OmniJawsObserver obs = ref.get();
                 if (obs == null) continue;
                 if (WEATHER_UPDATE.equals(action)) {
@@ -150,6 +165,7 @@ public class OmniJawsClient {
             return;
         }
 
+        mCachedInfo = null;
         try (Cursor weatherCursor = context.getContentResolver().query(
                 WEATHER_URI, WEATHER_PROJECTION, null, null, null)) {
 
@@ -344,25 +360,35 @@ public class OmniJawsClient {
 
     private void registerReceiverIfNeeded(Context context) {
         if (!mWeatherReceiverRegistered && !mObservers.isEmpty()) {
-            if (mReceiver != null) {
-                try {
-                    context.unregisterReceiver(mReceiver);
-                } catch (Exception ignored) {}
-            }
+            Context appContext = context.getApplicationContext();
             mReceiver = new WeatherUpdateReceiver();
             IntentFilter filter = new IntentFilter();
             filter.addAction(WEATHER_UPDATE);
             filter.addAction(WEATHER_ERROR);
-            context.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
+            appContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
             mWeatherReceiverRegistered = true;
+        }
+        if (!mSettingsObserverRegistered && !mObservers.isEmpty()
+                && isOmniJawsServiceInstalled(context)) {
+            try {
+                context.getApplicationContext().getContentResolver().registerContentObserver(
+                        SETTINGS_URI, false, mSettingsObserver);
+                mSettingsObserverRegistered = true;
+            } catch (SecurityException e) {
+                Log.w(TAG, "Weather settings provider is unavailable", e);
+            }
         }
     }
 
     private void unregisterReceiver(Context context) {
         if (mWeatherReceiverRegistered && mReceiver != null) {
-            try {
-                context.unregisterReceiver(mReceiver);
-            } catch (Exception ignored) {}
+            Context appContext = context.getApplicationContext();
+            appContext.unregisterReceiver(mReceiver);
+            if (mSettingsObserverRegistered) {
+                appContext.getContentResolver().unregisterContentObserver(mSettingsObserver);
+                mSettingsObserverRegistered = false;
+            }
+            mReceiver = null;
             mWeatherReceiverRegistered = false;
         }
     }
