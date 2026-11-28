@@ -103,6 +103,8 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
     public final AnimatedFloat taskGridTranslationX = new AnimatedFloat();
     public final AnimatedFloat taskGridTranslationY = new AnimatedFloat();
 
+    public final AnimatedFloat scrollScale = new AnimatedFloat();
+
     // Carousel properties
     public final AnimatedFloat carouselScale = new AnimatedFloat();
 
@@ -145,6 +147,7 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
         mOrientationStateId = mOrientationState.getStateId();
         Resources resources = context.getResources();
         mIsRecentsRtl = mOrientationState.getOrientationHandler().getRecentsRtlSetting(resources);
+        scrollScale.value = 1f;
         carouselScale.value = 1f;
     }
 
@@ -461,8 +464,11 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
         }
 
         float fullScreenProgress = Utilities.boundToRange(this.fullScreenProgress.value, 0, 1);
+        float scrollScale = this.scrollScale.value * (1f - fullScreenProgress) + fullScreenProgress;
+        // Both scales apply to the task view: carousel on grid/tablet, scroll scale on phones.
+        // Only one of them is ever != 1, so the product is the effective task view scale.
         mCurrentFullscreenParams.setProgress(fullScreenProgress, recentsViewScale.value,
-                carouselScale.value);
+                carouselScale.value * scrollScale);
 
         // Apply thumbnail matrix
         float taskWidth = mTaskRect.width();
@@ -483,6 +489,8 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
                 calculateDesktopTaskCropRect();
             }
         }
+        mMatrix.postScale(scrollScale, scrollScale, mTaskRect.left + (mTaskRect.width() / 2f),
+                mTaskRect.top + (mTaskRect.height() / 2f));
 
         mOrientationState.getOrientationHandler().setPrimary(mMatrix, MATRIX_POST_TRANSLATE,
                 taskPrimaryTranslation.value);
@@ -512,9 +520,11 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
             mTempRectF.roundOut(mTmpCropRect);
         }
 
-        params.setProgress(1f - fullScreenProgress);
-        params.applySurfaceParams(surfaceTransaction == null
-                ? params.createSurfaceParams(this) : surfaceTransaction);
+        if (params.getTargetSet() != null) {
+            params.setProgress(1f - fullScreenProgress);
+            params.applySurfaceParams(surfaceTransaction == null
+                    ? params.createSurfaceParams(this) : surfaceTransaction);
+        }
 
         if (!DEBUG) {
             return;
@@ -533,6 +543,8 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
                 + " recentsPrimaryT: " + recentsViewPrimaryTranslation.value
                 + " recentsSecondaryT: " + recentsViewSecondaryTranslation.value
                 + " recentsScroll: " + recentsViewScroll.value
+                + " scrollScale: " + scrollScale
+                + " this.scrollScale.value: " + this.scrollScale.value
                 + " pivot: " + mPivot
         );
     }

@@ -20,6 +20,8 @@ import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.os.Trace.traceBegin;
 import static android.os.Trace.traceEnd;
+import static android.view.Surface.ROTATION_0;
+import static android.view.Surface.ROTATION_180;
 import static android.view.View.MeasureSpec.EXACTLY;
 import static android.view.View.MeasureSpec.makeMeasureSpec;
 
@@ -852,6 +854,7 @@ public abstract class RecentsView<
 
     private final Matrix mTmpMatrix = new Matrix();
 
+    private float mScrollScale = 1f;
     private int mTaskViewCount = 0;
 
     protected final BlurUtils mBlurUtils = new BlurUtils(this);
@@ -931,6 +934,7 @@ public abstract class RecentsView<
                 R.dimen.transient_taskbar_clamped_offset_bound);
 
         mTaskOverlayFactory = LauncherComponentProvider.get(context).getTaskOverlayFactory();
+        mScrollScale = getResources().getFloat(R.dimen.overview_scroll_scale);
 
         // Initialize quickstep specific cache params here, as this is constructed only once
         mContainer.getViewCache().setCacheSize(R.layout.digital_wellbeing_toast, 5);
@@ -1190,8 +1194,9 @@ public abstract class RecentsView<
     public void onViewAdded(View child) {
         traceBegin(Trace.TRACE_TAG_APP, "RecentsView.onViewAdded");
         super.onViewAdded(child);
-        if (child instanceof TaskView) {
+        if (child instanceof TaskView taskView) {
             mTaskViewCount++;
+            taskView.updateFullscreenParams();
         }
         if (mAddDesktopButton != null && child instanceof AddDesktopButton) {
             mAddDesktopButton.setContentAlpha(mContentAlpha);
@@ -3868,6 +3873,7 @@ public abstract class RecentsView<
         setImportantForAccessibility(isModal() ? IMPORTANT_FOR_ACCESSIBILITY_NO
                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         recalculateTaskViewScreenEdgeIntersections();
+        doScrollScale();
     }
 
     private void updatePivots() {
@@ -5745,6 +5751,83 @@ public abstract class RecentsView<
     protected void onScrollChanged(int l, int t, int oldl, int oldt) {
         super.onScrollChanged(l, t, oldl, oldt);
         dispatchScrollChanged();
+        doScrollScale();
+    }
+
+    protected void doScrollScale() {
+        if (mPageScrolls == null || showAsGrid()
+                || mContainer.getDeviceProfile().getDeviceProperties().isLargeScreen()) {
+            return;
+        }
+
+        //nick@lmo-20231004 if rotating launcher is enabled, rotation works differently
+        // There are many edge cases (going from landscape app to recents, rotating in recents etc)
+        boolean touchInLandscape = mOrientationState.getTouchRotation() != ROTATION_0
+                                && mOrientationState.getTouchRotation() != ROTATION_180;
+        boolean layoutInLandscape = mOrientationState.getRecentsActivityRotation() != ROTATION_0
+                                && mOrientationState.getRecentsActivityRotation() != ROTATION_180;
+        boolean canRotateRecents = mOrientationState.isRecentsActivityRotationAllowed();
+        int childCount = Math.min(mPageScrolls.length, getChildCount());
+        int curScroll = !canRotateRecents && touchInLandscape && !layoutInLandscape
+                             ? getScrollY() : getScrollX();
+
+        for (int i = 0; i < childCount; i++) {
+            View child = getChildAt(i);
+            int scaleArea = child.getWidth() + mPageSpacing;
+            if (scaleArea <= 0) continue;
+            int childPosition = mPageScrolls[i];
+            if (child instanceof TaskView taskView) {
+                childPosition += Math.round(
+                        taskView.getPrimaryDismissTranslationProperty().get(taskView));
+            }
+            int scrollDelta = Math.abs(curScroll - childPosition);
+            if (scrollDelta > scaleArea) {
+                child.setScaleX(mScrollScale);
+                child.setScaleY(mScrollScale);
+            } else {
+                float scale = mapToRange(scrollDelta, 0, scaleArea, 1f, mScrollScale, LINEAR);
+                child.setScaleX(scale);
+                child.setScaleY(scale);
+            }
+            if (!(child instanceof TaskView tv && mRemoteTargetHandles != null)) continue;
+            if (tv.getTaskViewId() != mRunningTaskViewId) continue;
+            for (RemoteTargetHandle rth : mRemoteTargetHandles) {
+                TransformParams params = rth.getTransformParams();
+                RemoteAnimationTargets targets = params.getTargetSet();
+                for (int id : tv.getTaskIds()) {
+                    if (targets != null && targets.findTask(id) != null) {
+                        rth.getTaskViewSimulator().scrollScale.value =
+                                getPagedOrientationHandler().getPrimaryValue(
+                                    tv.getScaleX(),
+                                    tv.getScaleY()
+                                );
+                    }
+                }
+            }
+        }
+    }
+
+    public float getScrollScale(RemoteTargetHandle rth) {
+        if (mPageScrolls == null) {
+            return 1f;
+        }
+        int childCount = Math.min(mPageScrolls.length, getChildCount());
+        for (int i = 0; i < childCount; i++) {
+            View child = getChildAt(i);
+            if (!(child instanceof TaskView tv && !showAsGrid())) continue;
+            if (tv.getTaskViewId() != mRunningTaskViewId) continue;
+            TransformParams params = rth.getTransformParams();
+            RemoteAnimationTargets targets = params.getTargetSet();
+            for (int id : tv.getTaskIds()) {
+                if (targets != null && targets.findTask(id) != null) {
+                    return getPagedOrientationHandler().getPrimaryValue(
+                                tv.getScaleX(),
+                                tv.getScaleY()
+                           );
+                }
+            }
+        }
+        return 1f;
     }
 
     /**
