@@ -16,13 +16,12 @@
 
 package com.android.launcher3.util.compose
 
+import android.graphics.Typeface
 import androidx.annotation.StyleRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.DeviceFontFamilyName
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -56,11 +55,8 @@ fun textStyleFromResource(@StyleRes styleResId: Int): TextStyle {
         ->
         if (typedArray.hasValue(0)) {
             typedArray.getString(0)?.let { fontName ->
-                fontFamily =
-                    FontFamily(
-                        Font(DeviceFontFamilyName(fontName), weight = FontWeight.Medium),
-                        Font(DeviceFontFamilyName(fontName), weight = FontWeight.Normal),
-                    )
+                // Resolve the live typeface; Compose caches name lookups across font switches.
+                fontFamily = FontFamily(Typeface.create(fontName, Typeface.NORMAL))
             }
         }
     }
