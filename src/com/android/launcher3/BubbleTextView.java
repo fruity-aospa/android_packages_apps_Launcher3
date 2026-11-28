@@ -27,6 +27,7 @@ import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
 import static com.android.launcher3.LauncherPrefs.ALLAPPS_THEMED_ICONS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
+import static com.android.launcher3.LauncherPrefs.WORKSPACE_ITEMS_LABEL_HIDDEN;
 import static com.android.launcher3.UtilitiesKt.drawWorkspaceItemSelectionHighlight;
 import static com.android.launcher3.graphics.AutomatedIconDelegate.newAutomatedIcon;
 import static com.android.launcher3.graphics.PreloadIconDelegate.extractPreloadDelegate;
@@ -346,7 +347,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     mDeviceProfile.getWorkspaceProfile().getIconDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getWorkspaceProfile().getIconSizePx();
             setCenterVertically(mDeviceProfile.getWorkspaceProfile().getIconCenterVertically());
-            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
+            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context)
+                    && !(com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+                    && WORKSPACE_ITEMS_LABEL_HIDDEN.get(context));
         } else if (mDisplay == DISPLAY_ALL_APPS || mDisplay == DISPLAY_PREDICTION_ROW
                 || mDisplay == DISPLAY_SEARCH_RESULT_APP_ROW) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
@@ -362,16 +365,22 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             setCompoundDrawablePadding(
                     mDeviceProfile.getFolderProfile().getChildDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getFolderProfile().getChildIconSizePx();
-            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
+            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context)
+                    && !(com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+                    && WORKSPACE_ITEMS_LABEL_HIDDEN.get(context));
         } else if (mDisplay == DISPLAY_SEARCH_RESULT) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
                     mDeviceProfile.getAllAppsProfile().getIconTextSizePx());
             defaultIconSize = getResources().getDimensionPixelSize(R.dimen.search_row_icon_size);
-            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
+            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context)
+                    && !(com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+                    && WORKSPACE_ITEMS_LABEL_HIDDEN.get(context));
         } else if (mDisplay == DISPLAY_SEARCH_RESULT_SMALL) {
             defaultIconSize = getResources().getDimensionPixelSize(
                     R.dimen.search_row_small_icon_size);
-            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
+            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context)
+                    && !(com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+                    && WORKSPACE_ITEMS_LABEL_HIDDEN.get(context));
         } else if (mDisplay == DISPLAY_TASKBAR) {
             float iconSize;
             if (mDeviceProfile.getTaskbarProfile().isTransientTaskbar()) {

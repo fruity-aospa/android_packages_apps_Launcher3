@@ -305,11 +305,20 @@ public class InvariantDeviceProfile {
                 onConfigChanged();
             } else if (WORKSPACE_ITEMS_LABEL_HIDDEN.getSharedPrefKey().equals(key)
                     && com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
+                boolean hidden = prefs.get(WORKSPACE_ITEMS_LABEL_HIDDEN);
+                if (prefs.get(SHOW_DESKTOP_LABELS) == hidden) {
+                    prefs.put(SHOW_DESKTOP_LABELS, !hidden);
+                }
+                onConfigChanged();
+            } else if (SHOW_DESKTOP_LABELS.getSharedPrefKey().equals(key)) {
+                boolean show = prefs.get(SHOW_DESKTOP_LABELS);
+                if (prefs.get(WORKSPACE_ITEMS_LABEL_HIDDEN) == show) {
+                    prefs.put(WORKSPACE_ITEMS_LABEL_HIDDEN, !show);
+                }
                 onConfigChanged();
             } else if (ALLAPPS_THEMED_ICONS.getSharedPrefKey().equals(key)) {
                 onConfigChanged();
-            } else if (SHOW_DESKTOP_LABELS.getSharedPrefKey().equals(key) ||
-                    SHOW_DRAWER_LABELS.getSharedPrefKey().equals(key) ||
+            } else if (SHOW_DRAWER_LABELS.getSharedPrefKey().equals(key) ||
                     SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key)) {
                 onConfigChanged();
             } else if (FONT_SIZE.getSharedPrefKey().equals(key) ||
