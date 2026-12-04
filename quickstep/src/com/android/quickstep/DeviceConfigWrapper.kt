@@ -126,7 +126,7 @@ class DeviceConfigWrapper private constructor(propReader: PropReader) {
         )
 
     val lpnhHapticHintDelay =
-        propReader.get("LPNH_HAPTIC_HINT_DELAY", 0, "Delay before haptic hint starts.")
+        propReader.get("LPNH_HAPTIC_HINT_DELAY", 150, "Delay before haptic hint starts.")
 
     val lpnhExtraTouchWidthDp =
         propReader.get(
